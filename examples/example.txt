@@ -1,5 +1,6 @@
 ---
 preset: somatic
+speed: 0.8
 ---
 
 # Lying down
