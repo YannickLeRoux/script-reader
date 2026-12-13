@@ -136,11 +136,11 @@ export default function App() {
   function onPreview() {
     const where = previewTarget === 'selection' && selLines ? { lines: selLines }
       : previewTarget.startsWith('section:') ? { section: previewTarget.slice(8) } : {}
-    render.start({ text, overrides, kind: 'preview', ...where })
+    render.start({ text, overrides, kind: 'preview', ...where }, stem)
   }
 
   function onGenerate() {
-    render.start({ text, overrides, kind: 'full', ...(openPath ? { path: openPath } : {}) })
+    render.start({ text, overrides, kind: 'full', ...(openPath ? { path: openPath } : {}) }, stem)
   }
 
   return (
@@ -158,7 +158,7 @@ export default function App() {
           previewTarget={previewTarget} previewOptions={previewOptions} onPreviewTarget={setPreviewChoice}
           onPreview={onPreview} onGenerate={onGenerate} canRender={canRender} rendering={render.busy} onError={setBanner} />
       </main>
-      <PlayerBar state={render.state} downloadName={`${stem}.${render.state.format ?? settings.format}`}
+      <PlayerBar state={render.state} downloadName={`${render.state.name ?? 'recording'}.${render.state.format ?? settings.format}`}
         canReroll={render.canReroll} onCancel={render.cancel} onReroll={render.reroll} />
       {dialog && (
         <FileDialog mode={dialog} startDir={openPath ? dirName(openPath) : null}

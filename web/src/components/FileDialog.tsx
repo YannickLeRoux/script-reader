@@ -16,14 +16,16 @@ export function FileDialog({ mode, startDir, initialName, onPick, onClose }: Pro
   const [selected, setSelected] = useState<string | null>(null)
   const [name, setName] = useState(initialName ?? 'script.txt')
 
-  async function go(dir: string | null) {
+  async function go(dir: string | null, notice: string | null = null) {
     try {
       setListing(await api.listDir(dir))
       setSelected(null)
-      setError(null)
+      setError(notice)
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-      if (!listing && dir !== null) go(null)
+      const message = e instanceof Error ? e.message : String(e)
+      // Nothing shown yet: fall back to the home folder, and keep saying why.
+      if (!listing && dir !== null) go(null, message)
+      else setError(message)
     }
   }
 

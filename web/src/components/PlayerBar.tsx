@@ -53,7 +53,7 @@ export function PlayerBar({ state: s, downloadName, canReroll, onCancel, onRerol
 
       {s.phase === 'cancelled' && <span className="msg">Cancelled. Lines already read are kept, so the next run picks up where this one stopped.</span>}
       {s.phase === 'error' && <span className="msg error">{s.message}</span>}
-      {s.phase === 'idle' && !s.audioUrl && <span className="idle">Nothing rendered yet. Preview a Section, or Generate the whole Script.</span>}
+      {(s.phase === 'idle' || s.phase === 'attaching') && !s.audioUrl && <span className="idle">Nothing rendered yet. Preview a Section, or Generate the whole Script.</span>}
       {s.phase === 'idle' && s.audioUrl && <span className="msg" />}
     </footer>
   )

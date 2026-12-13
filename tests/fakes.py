@@ -18,4 +18,5 @@ class FakeEngine:
         if self.delay:
             time.sleep(self.delay)
         self.calls.append(text)
-        return np.full(int(0.3 * SAMPLE_RATE), 0.1, dtype=np.float32)
+        t = np.arange(int(0.5 * SAMPLE_RATE)) / SAMPLE_RATE
+        return (0.1 * np.sin(2 * np.pi * 220 * t)).astype(np.float32)  # half a second of tone

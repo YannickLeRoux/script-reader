@@ -69,7 +69,9 @@ class Job:
 
 
 class JobRunner:
-    def __init__(self, engine_factory: Callable[[], Engine], workdir: Path):
+    def __init__(self, engine_factory: Callable[[], Engine], workdir: Path, keep: int = 20):
+        """keep: how many renders (with their audio) to hold on to; older finished ones are dropped."""
+        self.keep = keep
         self._engine_factory = engine_factory
         self._engine: Engine | None = None
         self.workdir = Path(workdir)
@@ -105,11 +107,20 @@ class JobRunner:
         with self._lock:
             if self._current is not None:
                 raise JobBusy("a render is already running")
+            self._prune()
             job = Job(req.kind)
             self._jobs[job.id] = job
             self._current = job
         threading.Thread(target=self._run, args=(job, req, plan, settings, engine), daemon=True).start()
         return job
+
+    def _prune(self) -> None:
+        """Drop the oldest finished renders and their audio, leaving room for one more. Caller holds _lock."""
+        finished = [j for j in self._jobs.values() if j.status != "running"]
+        for old in finished[: max(0, len(finished) - (self.keep - 1))]:
+            del self._jobs[old.id]
+            if old.audio_path is not None:
+                old.audio_path.unlink(missing_ok=True)
 
     def _finish(self, job: Job, event: dict) -> None:
         with self._lock:

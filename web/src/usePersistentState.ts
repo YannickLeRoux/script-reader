@@ -14,5 +14,18 @@ export function usePersistentState<T>(key: string, initial: T): [T, (v: T) => vo
   useEffect(() => {
     localStorage.setItem(storageKey, JSON.stringify(value))
   }, [storageKey, value])
+  // Another tab changed it: follow, so tabs show the same text instead of silently overwriting each other.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== storageKey || e.newValue === null) return
+      try {
+        setValue(JSON.parse(e.newValue) as T)
+      } catch {
+        /* ignore values we can't read */
+      }
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [storageKey])
   return [value, setValue]
 }

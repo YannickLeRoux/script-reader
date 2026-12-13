@@ -53,7 +53,7 @@ def test_lines_selection_and_reroll(tmp_path):
     e = FakeEngine()
     r = JobRunner(lambda: e, tmp_path / "w")
     for reroll in (False, False, True):
-        wait(r.start(RenderRequest(SCRIPT, {"format": "wav"}, "preview", lines=(3, 3), reroll=reroll)))
+        assert wait(r.start(RenderRequest(SCRIPT, {"format": "wav"}, "preview", lines=(3, 3), reroll=reroll)))[-1]["type"] == "done"
     assert e.calls == ["First line.", "First line."]
 
 
@@ -102,3 +102,16 @@ def test_copy_failure_still_delivers_audio(tmp_path):
     ev = wait(job)
     assert ev[-1]["type"] == "done" and ev[-1]["output_path"] is None
     assert "could not save" in ev[-1]["warning"] and job.audio_path.exists()
+
+
+def test_old_finished_jobs_and_audio_are_pruned(tmp_path):
+    r = JobRunner(FakeEngine, tmp_path / "w", keep=2)
+    jobs = [r.start(RenderRequest(SCRIPT, {"format": "wav"}, "preview", lines=(3, 3))) for _ in range(1)]
+    wait(jobs[0])
+    for _ in range(3):
+        j = r.start(RenderRequest(SCRIPT, {"format": "wav"}, "preview", lines=(3, 3)))
+        wait(j)
+        jobs.append(j)
+    assert [r.get(j.id) is not None for j in jobs] == [False, False, True, True]
+    assert not jobs[0].audio_path.exists() and jobs[-1].audio_path.exists()
+    assert len(list((tmp_path / "w").iterdir())) == 2

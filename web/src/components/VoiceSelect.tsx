@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ApiError, voiceSampleUrl, type Voice } from '../api'
 
 interface Props {
@@ -12,12 +12,22 @@ interface Props {
 
 export function VoiceSelect({ voices, value, speed, disabled, onChange, onError }: Props) {
   const audio = useRef<HTMLAudioElement | null>(null)
+  const blobUrl = useRef<string | null>(null)
   const [playing, setPlaying] = useState(false)
+
+  // Stop the sample and free its audio data.
+  function release() {
+    audio.current?.pause()
+    audio.current = null
+    if (blobUrl.current) URL.revokeObjectURL(blobUrl.current)
+    blobUrl.current = null
+  }
+  useEffect(() => release, [])
   const groups = [...new Set(voices.map((v) => v.language_label))]
 
   async function play() {
     if (playing) {
-      audio.current?.pause()
+      release()
       setPlaying(false)
       return
     }
@@ -28,9 +38,10 @@ export function VoiceSelect({ voices, value, speed, disabled, onChange, onError 
         const body = await res.json().catch(() => null)
         throw new ApiError(res.status, body?.detail?.message ?? 'could not play the sample')
       }
-      const url = URL.createObjectURL(await res.blob())
-      audio.current = new Audio(url)
-      audio.current.onended = () => setPlaying(false)
+      release()
+      blobUrl.current = URL.createObjectURL(await res.blob())
+      audio.current = new Audio(blobUrl.current)
+      audio.current.onended = () => { release(); setPlaying(false) }
       await audio.current.play()
     } catch (e) {
       setPlaying(false)

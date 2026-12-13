@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import * as api from './api'
 import type { Format, RenderBody, RenderEvent } from './api'
 
-export type Phase = 'idle' | 'starting' | 'running' | 'assembling' | 'done' | 'error' | 'cancelled'
+export type Phase = 'attaching' | 'idle' | 'starting' | 'running' | 'assembling' | 'done' | 'error' | 'cancelled'
 
 export interface RenderState {
   phase: Phase
@@ -18,17 +18,19 @@ export interface RenderState {
   outputPath: string | null
   seconds: number | null
   message: string | null
+  /** File stem of the Script this render was made from, for the download name; null when unknown. */
+  name: string | null
 }
 
 const IDLE: RenderState = {
   phase: 'idle', kind: null, format: null, n: 0, total: 0, synthesised: 0, eta: null, line: null, text: '',
-  audioUrl: null, outputPath: null, seconds: null, message: null,
+  audioUrl: null, outputPath: null, seconds: null, message: null, name: null,
 }
 
 function reduce(s: RenderState, e: RenderEvent): RenderState {
   switch (e.type) {
     case 'started':
-      return { ...IDLE, phase: 'running', kind: e.kind, format: e.format, total: e.total, audioUrl: s.audioUrl }
+      return { ...IDLE, phase: 'running', kind: e.kind, format: e.format, total: e.total, audioUrl: s.audioUrl, name: s.name }
     case 'progress':
       return { ...s, phase: 'running', n: e.n, total: e.total, eta: e.eta ?? (e.kind === 'cached' ? s.eta : null),
         line: e.line, text: e.text, synthesised: s.synthesised + (e.kind === 'synth' ? 1 : 0) }
@@ -44,7 +46,8 @@ function reduce(s: RenderState, e: RenderEvent): RenderState {
 }
 
 export function useRender() {
-  const [state, setState] = useState<RenderState>(IDLE)
+  // 'attaching' until we know whether a render is already running (e.g. after a reload).
+  const [state, setState] = useState<RenderState>({ ...IDLE, phase: 'attaching' })
   const jobId = useRef<string | null>(null)
   const stop = useRef<(() => void) | null>(null)
   const lastPreview = useRef<RenderBody | null>(null)
@@ -61,13 +64,20 @@ export function useRender() {
 
   // A reload during a render picks the running job back up.
   useEffect(() => {
-    api.currentRender().then((cur) => { if (cur) follow(cur.id) }).catch(() => {})
+    const settle = () => setState((s) => (s.phase === 'attaching' ? { ...s, phase: 'idle' } : s))
+    api.currentRender()
+      .then((cur) => (cur ? follow(cur.id) : settle()))
+      .catch(settle)
     return () => stop.current?.()
   }, [follow])
 
-  const start = useCallback(async (body: RenderBody) => {
-    if (body.kind === 'preview') lastPreview.current = { ...body, reroll: false }
-    setState((s) => ({ ...IDLE, phase: 'starting', kind: body.kind, audioUrl: s.audioUrl }))
+  const lastName = useRef<string | null>(null)
+  const start = useCallback(async (body: RenderBody, name: string | null = null) => {
+    if (body.kind === 'preview') {
+      lastPreview.current = { ...body, reroll: false }
+      lastName.current = name
+    }
+    setState((s) => ({ ...IDLE, phase: 'starting', kind: body.kind, audioUrl: s.audioUrl, name }))
     try {
       const { id } = await api.startRender(body)
       follow(id)
@@ -81,9 +91,9 @@ export function useRender() {
   }, [])
 
   const reroll = useCallback(() => {
-    if (lastPreview.current) start({ ...lastPreview.current, reroll: true })
+    if (lastPreview.current) start({ ...lastPreview.current, reroll: true }, lastName.current)
   }, [start])
 
-  const busy = state.phase === 'starting' || state.phase === 'running' || state.phase === 'assembling'
+  const busy = state.phase === 'attaching' || state.phase === 'starting' || state.phase === 'running' || state.phase === 'assembling'
   return { state, busy, start, cancel, reroll, canReroll: lastPreview.current !== null }
 }
