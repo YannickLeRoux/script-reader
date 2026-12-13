@@ -59,7 +59,7 @@ One sentence per paragraph.
 [speed 0.9]              slower from here; [speed default] resets
 ```
 
-Presets: `default` (af_heart, 1.0, 1.7s gaps) and `somatic` (af_heart, 0.85, 2.4s gaps). Your own presets go in `~/.config/script-reader/presets/<name>.yaml`.
+Presets: `default` (af_heart, 1.0, 1.7s gaps) and `somatic` (af_heart, 1.0, 3s gaps: calm comes from the gaps, because slowing the voice flattens the fall at the end of sentences). Your own presets go in `~/.config/script-reader/presets/<name>.yaml`.
 
 ## Develop
 
