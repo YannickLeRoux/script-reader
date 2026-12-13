@@ -1,0 +1,7 @@
+.venv*/
+__pycache__/
+.scratch/**/models/
+.scratch/**/out/
+examples/*.mp3
+examples/*.wav
+.pytest_cache/
