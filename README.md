@@ -25,6 +25,24 @@ script-reader voices | presets [NAME] | cache clear | guide
 
 `script-reader guide` prints instructions to paste into an LLM prompt, so that it writes valid Scripts.
 
+## Browser UI
+
+```bash
+script-reader ui                 # opens http://127.0.0.1:8765 in your browser
+script-reader ui --port 9000 --no-browser
+```
+
+A local page for writing and rendering Scripts: an editor that highlights Sections and Markers and flags mistakes as you type, a settings panel (preset, voice with a ▶ sample, Speed, Paragraph gap, format), Preview of one Section or the selected lines, and Generate with progress, Cancel and Download. It works as a scratch pad (your text is kept between visits) or on a file you Open and Save; generating with a file open writes the Recording next to it, as the command line does. Settings changed in the panel apply to renders and win over the Script's header, but are not written into the text.
+
+The built page ships inside the package. To change the UI you need Node:
+
+```bash
+cd web && npm install
+npm run dev      # hot-reloading dev server; run `script-reader ui` alongside for the API
+npm test         # unit tests
+npm run build    # rebuilds src/script_reader/ui_static/ — commit the result
+```
+
 ## Script format (short)
 
 ```text
