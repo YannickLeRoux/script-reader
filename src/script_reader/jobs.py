@@ -126,7 +126,7 @@ class JobRunner:
 
         try:
             job.emit({"type": "started", "total": len(plan.segments), "kind": req.kind,
-                      "narrator": settings.narrator, "speed": settings.speed})
+                      "narrator": settings.narrator, "speed": settings.speed, "format": settings.format})
             with self.engine_lock:
                 stats = render.synthesize(plan, engine, settings, reroll=req.reroll, progress=progress)
             if job.cancelled:

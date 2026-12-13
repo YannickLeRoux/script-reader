@@ -31,7 +31,7 @@ def test_full_render_writes_next_to_file(tmp_path):
     r = JobRunner(FakeEngine, tmp_path / "work")
     job = r.start(RenderRequest(SCRIPT, {"format": "wav"}, "full", path=str(src)))
     ev = wait(job)
-    assert ev[0]["type"] == "started" and ev[-1]["type"] == "done"
+    assert ev[0]["type"] == "started" and ev[-1]["type"] == "done" and ev[0]["format"] == "wav"
     assert sum(e["type"] == "progress" for e in ev) == 3
     assert any(e["type"] == "assembling" for e in ev)
     assert ev[-1]["output_path"] == str(tmp_path / "s.wav") and (tmp_path / "s.wav").exists()

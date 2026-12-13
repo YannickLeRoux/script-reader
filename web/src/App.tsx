@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as api from './api'
 import type { CheckResult, Overrides, Preset, Settings, Voice } from './api'
 import { SettingsPanel } from './components/SettingsPanel'
 import { TopBar } from './components/TopBar'
 import { Editor } from './components/Editor'
-import { effective, formatTime } from './logic'
+import { PlayerBar } from './components/PlayerBar'
+import type { PreviewOption } from './components/SettingsPanel'
+import { effective, formatTime, sectionAt, selectionToLines } from './logic'
+import { useRender } from './useRender'
 import { usePersistentState } from './usePersistentState'
 
 const DEFAULT_SETTINGS: Settings = { preset: 'default', narrator: 'af_heart', speed: 1, paragraph_gap: 1.7, format: 'mp3' }
@@ -33,7 +36,7 @@ export default function App() {
   const [checked, setChecked] = useState<CheckResult | null>(null)
   const [base, setBase] = useState<Settings>(DEFAULT_SETTINGS)
   const [banner, setBanner] = useState<string | null>(null)
-  const [, setSelection] = useState({ from: 0, to: 0, cursor: 0 })
+  const [selection, setSelection] = useState({ from: 0, to: 0, cursor: 0 })
 
   useEffect(() => {
     Promise.all([api.getVoices(), api.getPresets()])
@@ -59,6 +62,31 @@ export default function App() {
   }, [overrides, setOverrides])
 
   const settings = effective(base, overrides)
+  const render = useRender()
+  const [previewChoice, setPreviewChoice] = useState<string | null>(null)
+
+  const sections = checked?.ok ? checked.sections : []
+  const selLines = selectionToLines(text, selection.from, selection.to)
+  const previewOptions: PreviewOption[] = useMemo(() => [
+    ...(sections.length ? sections.map((n) => ({ value: `section:${n}`, label: n })) : [{ value: 'all', label: 'Whole script' }]),
+    { value: 'selection', label: selLines ? `Selected text (lines ${selLines[0]}–${selLines[1]})` : 'Selected text (select some first)', disabled: !selLines },
+  ], [sections, selLines])
+  const cursorSection = sectionAt(text, selection.cursor)
+  const autoTarget = cursorSection && sections.includes(cursorSection) ? `section:${cursorSection}` : previewOptions[0].value
+  const valid = (v: string | null) => v !== null && previewOptions.some((o) => o.value === v && !o.disabled)
+  const previewTarget = valid(previewChoice) ? previewChoice! : autoTarget
+
+  const canRender = !!checked?.ok && checked.segments > 0 && !render.busy
+
+  function onPreview() {
+    const where = previewTarget === 'selection' && selLines ? { lines: selLines }
+      : previewTarget.startsWith('section:') ? { section: previewTarget.slice(8) } : {}
+    render.start({ text, overrides, kind: 'preview', ...where })
+  }
+
+  function onGenerate() {
+    render.start({ text, overrides, kind: 'full' })
+  }
 
   return (
     <div className="app">
@@ -71,10 +99,11 @@ export default function App() {
           <StatusLine checked={checked} />
         </div>
         <SettingsPanel settings={settings} overrides={overrides} onOverride={onOverride} presets={presets} voices={voices}
-          previewTarget="" previewOptions={[]} onPreviewTarget={() => {}} onPreview={() => {}} onGenerate={() => {}}
-          canRender={false} rendering={false} onError={setBanner} />
+          previewTarget={previewTarget} previewOptions={previewOptions} onPreviewTarget={setPreviewChoice}
+          onPreview={onPreview} onGenerate={onGenerate} canRender={canRender} rendering={render.busy} onError={setBanner} />
       </main>
-      <footer className="player"><span className="idle">Nothing rendered yet.</span></footer>
+      <PlayerBar state={render.state} downloadName={`recording.${render.state.format ?? settings.format}`}
+        canReroll={render.canReroll} onCancel={render.cancel} onReroll={render.reroll} />
     </div>
   )
 }
