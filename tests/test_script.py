@@ -86,7 +86,7 @@ def test_errors_have_line_numbers(text, line, fragment):
 
 def test_example_script_is_valid():
     s = parse(EXAMPLE.read_text())
-    assert s.header == {"preset": "somatic"}
+    assert s.header == {"preset": "somatic", "speed": 0.8}
     assert s.sections == ["Lying down", "Standing", "Free movement", "Closing"]
     pauses = [t.seconds for t in s.timeline if isinstance(t, Silence) and t.kind == "pause"]
     assert len(pauses) == 38 and sum(pauses) == 1136
