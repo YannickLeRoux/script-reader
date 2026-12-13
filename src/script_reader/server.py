@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import json
+import socket
 from pathlib import Path
 from typing import Literal
 
@@ -48,6 +49,17 @@ def _fail(status: int, message: str, line: int | None = None) -> HTTPException:
 
 def _file_error(e: files.FileAccessError) -> HTTPException:
     return _fail(403 if "outside" in str(e) else 400, str(e))
+
+
+def find_port(start: int, host: str = "127.0.0.1", tries: int = 20) -> int:
+    for port in range(start, start + tries):
+        with socket.socket() as s:
+            try:
+                s.bind((host, port))
+            except OSError:
+                continue
+            return port
+    raise RuntimeError(f"no free port in {start}-{start + tries - 1}")
 
 
 def create_app(runner: JobRunner, root: Path, static_dir: Path | None = None) -> FastAPI:

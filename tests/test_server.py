@@ -91,3 +91,20 @@ def test_static_served(isolated):
     (static / "index.html").write_text("<div id=\"root\"></div>")
     c = TestClient(create_app(JobRunner(FakeEngine, isolated / "w"), root=isolated, static_dir=static))
     assert 'id="root"' in c.get("/").text
+
+
+def test_find_port_skips_taken():
+    import socket
+    from script_reader.server import find_port
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        s.listen()
+        taken = s.getsockname()[1]
+        assert find_port(taken) > taken
+
+
+def test_ui_subcommand_parses():
+    from script_reader.cli import build_parser, cmd_ui
+    a = build_parser().parse_args(["ui", "--port", "9000", "--no-browser"])
+    assert a.func is cmd_ui and a.port == 9000 and a.no_browser
+    assert build_parser().parse_args(["ui"]).port == 8765

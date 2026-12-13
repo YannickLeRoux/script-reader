@@ -134,6 +134,35 @@ def cmd_guide(args) -> int:
     return 0
 
 
+def cmd_ui(args) -> int:
+    import shutil
+    import tempfile
+    import threading
+    import webbrowser
+
+    import uvicorn
+
+    from .engine import KokoroEngine
+    from .jobs import JobRunner
+    from .server import create_app, find_port
+
+    static = Path(str(resources.files("script_reader") / "ui_static"))
+    if not (static / "index.html").is_file():
+        return _err("UI not built: run `npm install && npm run build` in web/")
+    port = find_port(args.port)
+    workdir = Path(tempfile.mkdtemp(prefix="script-reader-ui-"))
+    app = create_app(JobRunner(KokoroEngine, workdir), Path.home(), static)
+    url = f"http://127.0.0.1:{port}"
+    print(f"script-reader UI at {url} (Ctrl-C to stop)", file=sys.stderr)
+    if not args.no_browser:
+        threading.Timer(1.0, webbrowser.open, args=(url,)).start()
+    try:
+        uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="script-reader", description="Read a Script aloud into a Recording.")
     sub = ap.add_subparsers(dest="command", required=True)
@@ -162,6 +191,10 @@ def build_parser() -> argparse.ArgumentParser:
     ca.add_argument("action", choices=["clear"])
     ca.set_defaults(func=cmd_cache)
     sub.add_parser("guide", help="print the LLM authoring guide").set_defaults(func=cmd_guide)
+    u = sub.add_parser("ui", help="open the browser UI")
+    u.add_argument("--port", type=int, default=8765, help="first port to try (default 8765)")
+    u.add_argument("--no-browser", action="store_true", help="don't open a browser")
+    u.set_defaults(func=cmd_ui)
     return ap
 
 
