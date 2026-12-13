@@ -4,6 +4,7 @@ import type { CheckResult, Overrides, Preset, Settings, Voice } from './api'
 import { SettingsPanel } from './components/SettingsPanel'
 import { TopBar } from './components/TopBar'
 import { Editor } from './components/Editor'
+import { FileDialog } from './components/FileDialog'
 import { PlayerBar } from './components/PlayerBar'
 import type { PreviewOption } from './components/SettingsPanel'
 import { effective, formatTime, sectionAt, selectionToLines } from './logic'
@@ -36,6 +37,9 @@ export default function App() {
   const [checked, setChecked] = useState<CheckResult | null>(null)
   const [base, setBase] = useState<Settings>(DEFAULT_SETTINGS)
   const [banner, setBanner] = useState<string | null>(null)
+  const [openPath, setOpenPath] = usePersistentState<string | null>('openPath', null)
+  const [savedText, setSavedText] = usePersistentState('savedText', '')
+  const [dialog, setDialog] = useState<'open' | 'save' | null>(null)
   const [selection, setSelection] = useState({ from: 0, to: 0, cursor: 0 })
 
   useEffect(() => {
@@ -62,6 +66,57 @@ export default function App() {
   }, [overrides, setOverrides])
 
   const settings = effective(base, overrides)
+  const edited = openPath ? text !== savedText : text.trim() !== ''
+  const baseName = (p: string) => p.slice(p.lastIndexOf('/') + 1)
+  const dirName = (p: string) => p.slice(0, p.lastIndexOf('/')) || '/'
+  const stem = openPath ? baseName(openPath).replace(/\.[^.]+$/, '') : 'recording'
+
+  const fail = (e: unknown) => setBanner(e instanceof Error ? e.message : String(e))
+  const confirmDiscard = () => !edited || window.confirm(openPath
+    ? `You have unsaved changes to ${baseName(openPath)}. Discard them?`
+    : 'Discard the text in the scratch pad?')
+
+  async function openFile(path: string) {
+    setDialog(null)
+    try {
+      const f = await api.readFile(path)
+      setText(f.text); setSavedText(f.text); setOpenPath(f.path); setBanner(null)
+    } catch (e) { fail(e) }
+  }
+
+  async function saveTo(path: string) {
+    setDialog(null)
+    try {
+      const r = await api.writeFile(path, text)
+      setOpenPath(r.path); setSavedText(text); setBanner(null)
+    } catch (e) { fail(e) }
+  }
+
+  const save = () => (openPath ? saveTo(openPath) : setDialog('save'))
+
+  function newScratch() {
+    if (!confirmDiscard()) return
+    setText(''); setSavedText(''); setOpenPath(null)
+  }
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        if (e.shiftKey) setDialog('save')
+        else save()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  useEffect(() => {
+    if (!openPath || !edited) return
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault() }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [openPath, edited])
   const render = useRender()
   const [previewChoice, setPreviewChoice] = useState<string | null>(null)
 
@@ -85,12 +140,13 @@ export default function App() {
   }
 
   function onGenerate() {
-    render.start({ text, overrides, kind: 'full' })
+    render.start({ text, overrides, kind: 'full', ...(openPath ? { path: openPath } : {}) })
   }
 
   return (
     <div className="app">
-      <TopBar fileName={null} edited={false} onOpen={() => {}} onSave={() => {}} onSaveAs={() => {}} onNew={() => {}} />
+      <TopBar fileName={openPath ? baseName(openPath) : null} edited={edited}
+        onOpen={() => { if (confirmDiscard()) setDialog('open') }} onSave={save} onSaveAs={() => setDialog('save')} onNew={newScratch} />
       <div>{banner && <div className="banner"><span>{banner}</span><button onClick={() => setBanner(null)} aria-label="Dismiss">×</button></div>}</div>
       <main className="main">
         <div className="editor-wrap">
@@ -102,8 +158,13 @@ export default function App() {
           previewTarget={previewTarget} previewOptions={previewOptions} onPreviewTarget={setPreviewChoice}
           onPreview={onPreview} onGenerate={onGenerate} canRender={canRender} rendering={render.busy} onError={setBanner} />
       </main>
-      <PlayerBar state={render.state} downloadName={`recording.${render.state.format ?? settings.format}`}
+      <PlayerBar state={render.state} downloadName={`${stem}.${render.state.format ?? settings.format}`}
         canReroll={render.canReroll} onCancel={render.cancel} onReroll={render.reroll} />
+      {dialog && (
+        <FileDialog mode={dialog} startDir={openPath ? dirName(openPath) : null}
+          initialName={openPath ? baseName(openPath) : undefined}
+          onPick={dialog === 'open' ? openFile : saveTo} onClose={() => setDialog(null)} />
+      )}
     </div>
   )
 }
