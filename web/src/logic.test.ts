@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { effective, isOverridden, sectionAt, selectionToLines, formatTime } from './logic'
+import { commitNumber, effective, isOverridden, sectionAt, selectionToLines, formatTime } from './logic'
 
 const T = '# One\n\nFirst.\n\n# Two\n\nSecond.\n'
 
@@ -28,4 +28,19 @@ test('formatTime', () => {
   expect(formatTime(95)).toBe('1:35')
   expect(formatTime(3725)).toBe('1:02:05')
   expect(formatTime(4.4)).toBe('0:04')
+})
+
+test('sectionAt follows the parser heading rule and skips the header', () => {
+  const t = '---\npreset: somatic\n# a yaml comment\n---\n## Arrive\n\nHi.\n\n  #Breathe\n\nHo.\n'
+  expect(sectionAt(t, t.indexOf('Hi.'))).toBe('Arrive')
+  expect(sectionAt(t, t.indexOf('Ho.'))).toBe('Breathe')
+  expect(sectionAt(t, t.indexOf('preset'))).toBeNull()
+})
+
+test('commitNumber clamps only a finished value', () => {
+  expect(commitNumber('0.8', 0.5, 2)).toBe(0.8)
+  expect(commitNumber('0', 0.5, 2)).toBe(0.5)
+  expect(commitNumber('75', 0, 60)).toBe(60)
+  expect(commitNumber('', 0.5, 2)).toBeNull()
+  expect(commitNumber('abc', 0.5, 2)).toBeNull()
 })

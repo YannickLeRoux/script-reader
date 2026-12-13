@@ -42,6 +42,7 @@ export function PlayerBar({ state: s, downloadName, canReroll, onCancel, onRerol
           <span className="msg">
             {s.kind === 'full' ? 'Recording' : 'Preview'} ready · {formatTime(s.seconds ?? 0)}
             {s.outputPath && <> · saved to <span className="path">{s.outputPath}</span></>}
+            {s.message && <span className="warn"> · {s.message}</span>}
           </span>
           {s.kind === 'preview' && canReroll && (
             <button className="btn" onClick={onReroll} title="A fresh reading of the same part">↻ Re-roll</button>

@@ -35,7 +35,7 @@ function reduce(s: RenderState, e: RenderEvent): RenderState {
     case 'assembling':
       return { ...s, phase: 'assembling', eta: null }
     case 'done':
-      return { ...s, phase: 'done', audioUrl: e.audio_url, outputPath: e.output_path, seconds: e.seconds }
+      return { ...s, phase: 'done', audioUrl: e.audio_url, outputPath: e.output_path, seconds: e.seconds, message: e.warning }
     case 'error':
       return { ...s, phase: 'error', message: e.message }
     case 'cancelled':

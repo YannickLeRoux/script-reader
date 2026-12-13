@@ -44,7 +44,7 @@ export type RenderEvent =
   | { type: 'started'; total: number; kind: 'preview' | 'full'; narrator: string; speed: number; format: Format }
   | { type: 'progress'; n: number; total: number; kind: 'synth' | 'cached'; line: number; text: string; eta: number | null }
   | { type: 'assembling' }
-  | { type: 'done'; seconds: number; audio_url: string; output_path: string | null; synthesised: number; cached: number }
+  | { type: 'done'; seconds: number; audio_url: string; output_path: string | null; synthesised: number; cached: number; warning: string | null }
   | { type: 'error'; message: string }
   | { type: 'cancelled' }
 

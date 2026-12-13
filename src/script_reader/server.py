@@ -11,6 +11,7 @@ import soundfile as sf
 from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel
 
 from . import files, ui_service
@@ -48,12 +49,14 @@ def _fail(status: int, message: str, line: int | None = None) -> HTTPException:
 
 
 def _file_error(e: files.FileAccessError) -> HTTPException:
-    return _fail(403 if "outside" in str(e) else 400, str(e))
+    return _fail(403 if isinstance(e, files.OutsideRoot) else 400, str(e))
 
 
 def find_port(start: int, host: str = "127.0.0.1", tries: int = 20) -> int:
     for port in range(start, start + tries):
         with socket.socket() as s:
+            # Same option uvicorn sets: a port left in TIME_WAIT by a just-stopped server is free.
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
                 s.bind((host, port))
             except OSError:
@@ -64,6 +67,8 @@ def find_port(start: int, host: str = "127.0.0.1", tries: int = 20) -> int:
 
 def create_app(runner: JobRunner, root: Path, static_dir: Path | None = None) -> FastAPI:
     app = FastAPI(title="script-reader")
+    # Only answer to our own names: blocks DNS-rebinding pages from reaching the API.
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 
     @app.get("/api/voices")
     def voices():
@@ -79,6 +84,11 @@ def create_app(runner: JobRunner, root: Path, static_dir: Path | None = None) ->
 
     @app.post("/api/render")
     def start_render(body: RenderBody):
+        if body.path is not None:
+            try:
+                body.path = str(files.render_target(body.path, root))
+            except files.FileAccessError as e:
+                raise _file_error(e) from None
         try:
             job = runner.start(RenderRequest(**body.model_dump()))
         except ScriptError as e:

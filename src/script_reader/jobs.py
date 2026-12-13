@@ -138,9 +138,14 @@ class JobRunner:
             title = Path(req.path).stem if req.path else "recording"
             encode(audio, job.audio_path, settings.format, title=title,
                    comment=f"narrator={settings.narrator}; preset={settings.preset}; speed={settings.speed}")
+            warning = None
             if req.kind == "full" and req.path:
-                job.output_path = render.output_path(Path(req.path), settings.format, None, False)
-                shutil.copyfile(job.audio_path, job.output_path)
+                target = render.output_path(Path(req.path), settings.format, None, False)
+                try:
+                    shutil.copyfile(job.audio_path, target)
+                    job.output_path = target
+                except OSError as e:
+                    warning = f"could not save next to the Script ({e.strerror}); use Download instead"
             self._finish(job, {
                 "type": "done",
                 "seconds": render.recording_seconds(audio),
@@ -148,6 +153,7 @@ class JobRunner:
                 "output_path": str(job.output_path) if job.output_path else None,
                 "synthesised": stats["synthesised"],
                 "cached": stats["cached"],
+                "warning": warning,
             })
         except _Cancelled:
             self._finish(job, {"type": "cancelled"})

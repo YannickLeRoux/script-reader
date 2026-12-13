@@ -177,3 +177,4 @@ select {
 .dialog footer .spacer { flex: 1; }
 .dialog .dialog-error { padding: 0 18px 10px; color: var(--danger); font-size: 12.5px; }
 a.btn { text-decoration: none; display: inline-block; }
+.player .warn { color: #b35c00; }

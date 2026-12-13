@@ -88,3 +88,17 @@ def test_worker_error_becomes_event(tmp_path):
     job = JobRunner(Boom, tmp_path / "w").start(RenderRequest(SCRIPT, {"format": "wav"}, "full"))
     ev = wait(job)
     assert ev[-1] == {"type": "error", "message": "engine exploded"} and job.status == "error"
+
+
+def test_copy_failure_still_delivers_audio(tmp_path):
+    folder = tmp_path / "f"
+    folder.mkdir()
+    src = folder / "s.txt"
+    src.write_text(SCRIPT)
+    job = JobRunner(lambda: FakeEngine(delay=0.2), tmp_path / "w").start(
+        RenderRequest(SCRIPT, {"format": "wav"}, "full", path=str(src)))
+    src.unlink()
+    folder.rmdir()
+    ev = wait(job)
+    assert ev[-1]["type"] == "done" and ev[-1]["output_path"] is None
+    assert "could not save" in ev[-1]["warning"] and job.audio_path.exists()

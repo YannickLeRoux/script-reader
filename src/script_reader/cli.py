@@ -157,7 +157,8 @@ def cmd_ui(args) -> int:
     if not args.no_browser:
         threading.Timer(1.0, webbrowser.open, args=(url,)).start()
     try:
-        uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
+        # Open progress streams would otherwise hold Ctrl-C until the render ends.
+        uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning", timeout_graceful_shutdown=2)
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
     return 0

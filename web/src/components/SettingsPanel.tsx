@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Format, Overrides, Preset, Settings, Voice } from '../api'
-import { isOverridden } from '../logic'
+import { commitNumber, isOverridden } from '../logic'
 import { VoiceSelect } from './VoiceSelect'
 
 export interface PreviewOption {
@@ -57,14 +57,24 @@ function NumberSlider({ value, min, max, step, inputMax, onChange }: {
   inputMax: number
   onChange: (v: number) => void
 }) {
+  // What's being typed stays as typed; it is clamped and applied on Enter or leaving the box.
+  const [draft, setDraft] = useState<string | null>(null)
+  const commit = () => {
+    if (draft === null) return
+    const v = commitNumber(draft, min, inputMax)
+    if (v !== null) onChange(v)
+    setDraft(null)
+  }
   return (
     <div className="slider-row">
       <input type="range" min={min} max={max} step={step} value={Math.min(value, max)}
         onChange={(e) => onChange(Number(e.target.value))} />
-      <input type="number" min={min} max={inputMax} step={step} value={value}
-        onChange={(e) => {
-          const v = Number(e.target.value)
-          if (e.target.value !== '' && !Number.isNaN(v)) onChange(Math.min(Math.max(v, min), inputMax))
+      <input type="number" min={min} max={inputMax} step={step} value={draft ?? String(value)}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') commit()
+          if (e.key === 'Escape') setDraft(null)
         }} />
     </div>
   )

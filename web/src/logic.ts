@@ -10,15 +10,32 @@ export function selectionToLines(text: string, from: number, to: number): [numbe
   return [lineAt(a), lineAt(end)]
 }
 
-/** Name of the nearest `# ` heading at or above `pos`. */
+/** A Section heading, by the parser's rule: a line whose first non-space character is `#`. */
+export const HEADING = /^\s*#+\s*(\S.*?)\s*$/
+
+/** Index of the first body line: after the `---` header block, if the Script has one. */
+function bodyStart(lines: string[]): number {
+  if (lines[0]?.trim() !== '---') return 0
+  const end = lines.findIndex((l, i) => i > 0 && l.trim() === '---')
+  return end === -1 ? lines.length : end + 1
+}
+
+/** Name of the nearest Section heading at or above `pos`. */
 export function sectionAt(text: string, pos: number): string | null {
-  const lineEnd = text.indexOf('\n', pos)
-  const lines = text.slice(0, lineEnd === -1 ? undefined : lineEnd).split('\n')
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const m = /^#\s+(.+?)\s*$/.exec(lines[i])
+  const all = text.split('\n')
+  const cursorLine = text.slice(0, pos).split('\n').length - 1
+  for (let i = cursorLine; i >= bodyStart(all); i--) {
+    const m = HEADING.exec(all[i])
     if (m) return m[1]
   }
   return null
+}
+
+/** The value of a finished number entry, clamped to its range; null when it isn't a number. */
+export function commitNumber(text: string, min: number, max: number): number | null {
+  const v = Number(text)
+  if (text.trim() === '' || Number.isNaN(v)) return null
+  return Math.min(Math.max(v, min), max)
 }
 
 export function effective(base: Settings, overrides: Overrides): Settings {

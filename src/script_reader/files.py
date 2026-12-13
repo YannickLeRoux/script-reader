@@ -10,11 +10,15 @@ class FileAccessError(Exception):
     pass
 
 
+class OutsideRoot(FileAccessError):
+    pass
+
+
 def inside(path: str, root: Path) -> Path:
     p = Path(path).expanduser().resolve()
     r = root.resolve()
     if p != r and not p.is_relative_to(r):
-        raise FileAccessError("outside your home folder")
+        raise OutsideRoot("outside your home folder")
     return p
 
 
@@ -46,6 +50,8 @@ def list_dir(path: str | None, root: Path) -> dict:
 
 def read_text(path: str, root: Path) -> str:
     p = inside(path, root)
+    if p.suffix.lower() not in TEXT_SUFFIXES:
+        raise FileAccessError(f"only {' and '.join(TEXT_SUFFIXES)} files can be opened")
     if not p.is_file():
         raise FileAccessError(f"no such file: {p}")
     try:
@@ -67,3 +73,11 @@ def write_text(path: str, text: str, root: Path) -> str:
     except OSError as e:
         raise FileAccessError(f"cannot write {p}: {e.strerror}") from None
     return str(p)
+
+
+def render_target(path: str, root: Path) -> Path:
+    """The open Script's path, checked before a full render writes its Recording next to it."""
+    p = inside(path, root)
+    if not p.parent.is_dir():
+        raise FileAccessError(f"the folder of {p.name} no longer exists; use Save as… first")
+    return p

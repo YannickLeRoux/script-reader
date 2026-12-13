@@ -1,5 +1,6 @@
 import { HighlightStyle, StreamLanguage, syntaxHighlighting } from '@codemirror/language'
 import { tags as t } from '@lezer/highlight'
+import { HEADING } from './logic'
 
 interface State {
   line: number
@@ -22,7 +23,10 @@ const scriptStream = StreamLanguage.define<State>({
         stream.skipToEnd()
         return 'meta'
       }
-      if (stream.match(/^#\s.*$/)) return 'heading'
+      if (HEADING.test(stream.string)) {
+        stream.skipToEnd()
+        return 'heading'
+      }
     }
     if (state.inHeader) {
       stream.skipToEnd()
