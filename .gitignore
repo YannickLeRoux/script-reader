@@ -5,3 +5,4 @@ __pycache__/
 examples/*.mp3
 examples/*.wav
 .pytest_cache/
+.superpowers/
